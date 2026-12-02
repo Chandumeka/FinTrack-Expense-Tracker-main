@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - FinTrack{% endblock %}
+{% block page_heading %}Your financial overview{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <span class="section-kicker">OVERVIEW</span><h2 class="fw-bold mb-1">Good to see you, {{ user.name|default:"there" }}</h2>
+    <p class="text-muted mb-0">Here’s what’s happening with your money.</p>
+  </div>
+  <button type="button" class="btn btn-primary-custom" data-bs-toggle="modal" data-bs-target="#addTransactionModal">
+    <i class="bi bi-plus-circle me-1"></i> Add Transaction
+  </button>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon income-bg"><i class="bi bi-arrow-down-circle"></i></div>
+      <div>
+        <div class="stat-label">Total Income</div>
+        <div class="stat-value">₹{{ income_total|floatformat:2 }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon expense-bg"><i class="bi bi-arrow-up-circle"></i></div>
+      <div>
+        <div class="stat-label">Total Expense</div>
+        <div class="stat-value">₹{{ expense_total|floatformat:2 }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon balance-bg"><i class="bi bi-wallet2"></i></div>
+      <div>
+        <div class="stat-label">Balance</div>
+        <div class="stat-value">₹{{ balance|floatformat:2 }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="panel-card h-100">
+      <h5 class="fw-bold mb-3"><i class="bi bi-pie-chart me-2"></i>Expense Distribution</h5>
+      {% if has_expenses %}
+        <canvas id="expenseChart" height="240"></canvas>
+      {% else %}
+        <p class="text-muted text-center py-5">No expenses recorded yet. Add one to see your chart!</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="panel-card h-100">
+      <h5 class="fw-bold mb-3"><i class="bi bi-bar-chart-line me-2"></i>Monthly Trend (Income vs Expense)</h5>
+      <canvas id="trendChart" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="panel-card">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0"><i class="bi bi-clock-history me-2"></i>Recent Transactions</h5>
+    <a href="{% url 'transactions' %}" class="btn btn-sm btn-outline-secondary">View All</a>
+  </div>
+
+  {% if recent_transactions %}
+  <div class="table-responsive">
+    <table class="table table-custom align-middle">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Category</th>
+          <th>Note</th>
+          <th class="text-end">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for txn in recent_transactions %}
+        <tr>
+          <td>{{ txn.txn_date }}</td>
+          <td><span class="badge-category">{{ txn.category }}</span></td>
+          <td class="text-muted">{{ txn.note|default:"—" }}</td>
+          <td class="text-end fw-semibold {% if txn.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+            {% if txn.type == 'income' %}+{% else %}-{% endif %}₹{{ txn.amount|floatformat:2 }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="text-muted text-center py-5">No transactions yet. Click "Add Transaction" to get started!</p>
+  {% endif %}
+</div>
+
+{% include "expenses/_add_transaction_modal.html" %}
+
+{% endblock %}
+
+{% block scripts %}
+{{ chart_data|json_script:"chart-data" }}
+<script>
+  const chartData = JSON.parse(document.getElementById('chart-data').textContent);
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+  const textColor = isDark ? '#eef0f7' : '#1f2430';
+
+  const expenseCanvas = document.getElementById('expenseChart');
+  if (expenseCanvas) {
+    new Chart(expenseCanvas.getContext('2d'), {
+      type: 'doughnut',
+      data: {
+        labels: chartData.category_labels,
+        datasets: [{
+          data: chartData.category_values,
+          backgroundColor: ['#6c5ce7', '#00b894', '#fdcb6e', '#ff6b6b', '#74b9ff', '#a29bfe'],
+          borderWidth: 2,
+          borderColor: isDark ? '#1b1d29' : '#ffffff'
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom', labels: { color: textColor, padding: 15 } } }
+      }
+    });
+  }
+
+  new Chart(document.getElementById('trendChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: chartData.trend_labels,
+      datasets: [
+        { label: 'Income', data: chartData.trend_income, backgroundColor: '#00b894', borderRadius: 6 },
+        { label: 'Expense', data: chartData.trend_expense, backgroundColor: '#ff6b6b', borderRadius: 6 }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        x: { ticks: { color: textColor }, grid: { display: false } },
+        y: { ticks: { color: textColor }, grid: { color: gridColor } }
+      },
+      plugins: { legend: { position: 'bottom', labels: { color: textColor } } }
+    }
+  });
+</script>
+{% endblock %}

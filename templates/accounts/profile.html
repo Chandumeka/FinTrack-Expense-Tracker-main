@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}My Profile - FinTrack{% endblock %}
+{% block page_heading %}Account settings{% endblock %}
+{% block content %}
+<div class="page-heading-row mb-4"><div><span class="section-kicker">ACCOUNT</span><h2>My profile</h2><p>Manage your personal details and account security.</p></div></div>
+<div class="row g-4">
+  <div class="col-xl-4">
+    <section class="panel-card profile-summary-card h-100">
+      <div class="profile-avatar-large">{% if user_obj.profile_picture %}<img src="{{ user_obj.profile_picture.url }}" alt="Profile picture">{% else %}<span>{{ user_obj.name|first|upper }}</span>{% endif %}</div>
+      <h4>{{ user_obj.name }}</h4><p>{{ user_obj.email }}</p>
+      <div class="profile-member"><i class="bi bi-calendar3"></i> Member since {{ user_obj.date_joined|date:"F Y" }}</div>
+      <div class="profile-security-note"><i class="bi bi-shield-check"></i><span>Your account details are private and protected.</span></div>
+    </section>
+  </div>
+  <div class="col-xl-8">
+    <section class="panel-card mb-4">
+      <div class="panel-heading"><div><span class="section-kicker">PERSONAL INFORMATION</span><h5>Profile details</h5></div><i class="bi bi-person-vcard panel-heading-icon"></i></div>
+      <form method="POST" action="{% url 'profile' %}" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}<input type="hidden" name="form_type" value="profile">
+        {% with form=profile_form %}{% include "partials/_form_alert.html" %}{% endwith %}
+        <div class="row g-3">
+        {% for field in profile_form %}
+          <div class="col-md-6 {% if field.name == 'profile_picture' %}col-12{% endif %}">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% include "partials/_errors.html" with field=field %}
+          </div>
+        {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-primary-custom mt-3"><i class="bi bi-check2 me-1"></i> Save profile</button>
+      </form>
+    </section>
+    <section class="panel-card">
+      <div class="panel-heading"><div><span class="section-kicker">SECURITY</span><h5>Change password</h5></div><i class="bi bi-shield-lock panel-heading-icon"></i></div>
+      <form method="POST" action="{% url 'profile' %}" novalidate>
+        {% csrf_token %}<input type="hidden" name="form_type" value="password">
+        {% with form=password_form %}{% include "partials/_form_alert.html" %}{% endwith %}
+        <div class="row g-3">{% for field in password_form %}<div class="col-md-6"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text small">{{ field.help_text|safe }}</div>{% endif %}{% include "partials/_errors.html" with field=field %}</div>{% endfor %}</div>
+        <button type="submit" class="btn btn-primary-custom mt-3"><i class="bi bi-key me-1"></i> Update password</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Transactions - FinTrack{% endblock %}
+{% block page_heading %}Transaction activity{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <h3 class="fw-bold mb-0">Transactions</h3>
+    <p class="text-muted mb-0">Search, filter, sort, and manage every transaction</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'export_csv' %}?{{ querystring }}" class="btn btn-export">
+      <i class="bi bi-download me-1"></i> Export CSV
+    </a>
+    <button type="button" class="btn btn-primary-custom" data-bs-toggle="modal" data-bs-target="#addTransactionModal">
+      <i class="bi bi-plus-circle me-1"></i> Add Transaction
+    </button>
+  </div>
+</div>
+
+<!-- ===================== FILTERS + SEARCH ===================== -->
+<div class="panel-card mb-4">
+  <form method="GET" action="{% url 'transactions' %}" class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label">Search notes/category</label>
+      <div class="search-input-wrap">
+        <i class="bi bi-search"></i>
+        <input type="text" class="form-control" name="q" value="{{ filters.search }}" placeholder="e.g. lunch, rent">
+      </div>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Category</label>
+      <select class="form-select" name="category">
+        {% for cat in categories %}
+          <option value="{{ cat }}" {% if cat == filters.category %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">From Date</label>
+      <input type="date" class="form-control" name="date_from" value="{{ filters.date_from }}">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">To Date</label>
+      <input type="date" class="form-control" name="date_to" value="{{ filters.date_to }}">
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-primary-custom flex-fill">
+        <i class="bi bi-funnel me-1"></i> Apply
+      </button>
+      <a href="{% url 'transactions' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-x-lg"></i>
+      </a>
+    </div>
+  </form>
+</div>
+
+{% if filter_form.errors %}
+<div class="alert alert-warning py-2">
+  <i class="bi bi-exclamation-triangle me-1"></i>
+  Some filters were ignored:
+  {% for field, errors in filter_form.errors.items %}{% for e in errors %}<span class="d-block small">{{ e }}</span>{% endfor %}{% endfor %}
+</div>
+{% endif %}
+
+<!-- ===================== TRANSACTIONS TABLE ===================== -->
+<div class="panel-card">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div class="text-muted small">Showing <strong>{{ page_obj.start_index|default:0 }}–{{ page_obj.end_index|default:0 }}</strong> of <strong>{{ page_obj.paginator.count }}</strong> records</div>
+    <label class="small text-muted d-flex align-items-center gap-2">Rows per page
+      <select class="form-select form-select-sm page-size-select" id="pageSizeSelect" aria-label="Rows per page">
+        <option value="10" {% if page_size == 10 %}selected{% endif %}>10</option>
+        <option value="20" {% if page_size == 20 %}selected{% endif %}>20</option>
+        <option value="50" {% if page_size == 50 %}selected{% endif %}>50</option>
+      </select>
+    </label>
+  </div>
+  {% if page_obj.object_list %}
+  <div class="table-responsive">
+    <table class="table table-custom align-middle">
+      <thead>
+        <tr>
+          <th class="sortable-th {% if filters.sort == 'date' %}active{% endif %}">
+            <a href="?{{ filter_qs }}&sort=date&order={% if filters.sort == 'date' and filters.order == 'desc' %}asc{% else %}desc{% endif %}">
+              Date
+              {% if filters.sort == 'date' %}
+                <i class="bi bi-caret-{% if filters.order == 'desc' %}down{% else %}up{% endif %}-fill sort-icon"></i>
+              {% else %}
+                <i class="bi bi-arrow-down-up sort-icon"></i>
+              {% endif %}
+            </a>
+          </th>
+          <th>Type</th>
+          <th class="sortable-th {% if filters.sort == 'category' %}active{% endif %}">
+            <a href="?{{ filter_qs }}&sort=category&order={% if filters.sort == 'category' and filters.order == 'desc' %}asc{% else %}desc{% endif %}">
+              Category
+              {% if filters.sort == 'category' %}
+                <i class="bi bi-caret-{% if filters.order == 'desc' %}down{% else %}up{% endif %}-fill sort-icon"></i>
+              {% else %}
+                <i class="bi bi-arrow-down-up sort-icon"></i>
+              {% endif %}
+            </a>
+          </th>
+          <th>Note</th>
+          <th class="text-end sortable-th {% if filters.sort == 'amount' %}active{% endif %}">
+            <a href="?{{ filter_qs }}&sort=amount&order={% if filters.sort == 'amount' and filters.order == 'desc' %}asc{% else %}desc{% endif %}">
+              Amount
+              {% if filters.sort == 'amount' %}
+                <i class="bi bi-caret-{% if filters.order == 'desc' %}down{% else %}up{% endif %}-fill sort-icon"></i>
+              {% else %}
+                <i class="bi bi-arrow-down-up sort-icon"></i>
+              {% endif %}
+            </a>
+          </th>
+          <th class="text-center">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for txn in page_obj.object_list %}
+        <tr>
+          <td>{{ txn.txn_date }}</td>
+          <td>
+            {% if txn.type == 'income' %}
+              <span class="badge-income"><i class="bi bi-arrow-down-circle me-1"></i>Income</span>
+            {% else %}
+              <span class="badge-expense"><i class="bi bi-arrow-up-circle me-1"></i>Expense</span>
+            {% endif %}
+          </td>
+          <td><span class="badge-category">{{ txn.category }}</span></td>
+          <td class="text-muted">{{ txn.note|default:"—" }}</td>
+          <td class="text-end fw-semibold {% if txn.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+            {% if txn.type == 'income' %}+{% else %}-{% endif %}₹{{ txn.amount|floatformat:2 }}
+          </td>
+          <td class="text-center">
+            <a href="{% url 'edit_transaction' txn.id %}" class="btn btn-icon btn-outline-primary" title="Edit">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <button type="button" class="btn btn-icon btn-outline-danger"
+                    onclick="confirmDelete('deleteForm{{ txn.id }}', 'transaction')" title="Delete">
+              <i class="bi bi-trash"></i>
+            </button>
+            <form id="deleteForm{{ txn.id }}" method="POST" action="{% url 'delete_transaction' txn.id %}" class="d-none">
+              {% csrf_token %}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===================== PAGINATION ===================== -->
+  {% if page_obj.paginator.num_pages > 1 %}
+  <div class="pagination-custom">
+    {% if page_obj.has_previous %}
+      <a href="?{{ pagination_params }}&page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>
+    {% else %}
+      <span class="disabled"><i class="bi bi-chevron-left"></i></span>
+    {% endif %}
+
+    {% for num in page_obj.paginator.page_range %}
+      {% if num == page_obj.number %}
+        <span class="active-page">{{ num }}</span>
+      {% else %}
+        <a href="?{{ pagination_params }}&page={{ num }}">{{ num }}</a>
+      {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+      <a href="?{{ pagination_params }}&page={{ page_obj.next_page_number }}"><i class="bi bi-chevron-right"></i></a>
+    {% else %}
+      <span class="disabled"><i class="bi bi-chevron-right"></i></span>
+    {% endif %}
+  </div>
+  <p class="text-muted text-center mt-2" style="font-size: 0.85rem;">
+    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} total transactions
+  </p>
+  {% endif %}
+
+  {% else %}
+    <p class="text-muted text-center py-5">No transactions found for the selected filters.</p>
+  {% endif %}
+</div>
+
+{% include "expenses/_add_transaction_modal.html" %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const select = document.getElementById('pageSizeSelect');
+    if (!select) return;
+    select.addEventListener('change', function () {
+      const params = new URLSearchParams(window.location.search);
+      params.set('page_size', this.value);
+      params.delete('page');
+      window.location.search = params.toString();
+    });
+  });
+</script>
+
+{% endblock %}
